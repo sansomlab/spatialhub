@@ -71,8 +71,8 @@ WORKFLOWS = {
         "executor": "drmaa",
     },
     "addShapes": {
-        "summary": "Add shape layers (Cellpose cell segmentation, FOV boxes) to "
-        "existing SpatialData (Zarr) files. Uses GPUs.",
+        "summary": "Add Cellpose cell segmentation to existing SpatialData (Zarr) "
+        "files, using GPUs. Temporary: to be replaced by sopaSegmentImage.",
         "steps": [],
         "executor": "slurm-drmaa",
     },
@@ -85,6 +85,26 @@ WORKFLOWS = {
     "runCell2Location": {
         "summary": "Deconvolve cell-type abundances against a single-cell reference "
         "using Cell2Location.",
+        "steps": [],
+        "executor": "drmaa",
+    },
+    "runProbeQC": {
+        "summary": "Run probe-level QC on a panel dataset (typically CosMx).",
+        "steps": ["Cell QC", "FOV QC (optional)", "Sample QC"],
+        "executor": "drmaa",
+    },
+    "addZarrShape": {
+        "summary": "Add shapes to a SpatialData (Zarr) file.",
+        "steps": [],
+        "executor": "drmaa",
+    },
+    "sopaSegmentImage": {
+        "summary": "Run Cellpose segmentation using SOPA.",
+        "steps": [],
+        "executor": "drmaa",
+    },
+    "sopaSegmentTranscripts": {
+        "summary": "Run baysor/proseg segmentation using SOPA.",
         "steps": [],
         "executor": "drmaa",
     },

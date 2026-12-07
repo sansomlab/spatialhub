@@ -7,6 +7,7 @@ dependencies = [
     "snakemake>=9",
     "snakemake-executor-plugin-drmaa",
     "ashlar",
+    "rasterio",
     "pandas==2.3.3",
     "anndata==0.12.16",
     "bin2cell",
@@ -19,9 +20,9 @@ dependencies = [
     "spatialdata-io",
     "spatialdata-plot",
     "rctd-py",
-    "sopa[cellpose]",
     "ipykernel",
-    "rich-argparse"
+    "rich-argparse",
+    "sopa[cellpose,stardist,baysor]"
 ]
 requires-python = ">=3.12"
 readme = "README.md"
