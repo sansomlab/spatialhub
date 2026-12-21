@@ -1,9 +1,17 @@
+#!/usr/bin/env python3
+
+"""
+Convert a 2D labelled segmentation TIFF into GeoJSON polygons.
+Geometries are expressed in image pixel coordinates.
+"""
+
 import numpy as np
 import rasterio
 import geopandas as gpd
 
 from rasterio.features import shapes
 from shapely.geometry import shape
+
 from argparse import ArgumentParser as AP
 from spatialhub.scripts.utils import die, print_arguments, RESET, GREEN
 
@@ -37,8 +45,12 @@ def main():
         segments.append(
             {"label": f"seg-{int(value):0{ndigits}d}", "geometry": shape(geom)}
         )
+    if not segments:
+        raise ValueError("No segmentation polygons were generated.")
+
     gdf = gpd.GeoDataFrame(segments, crs=None)
     gdf = gdf.dissolve(by="label")
+    
     gdf["area"] = gdf.area
     _, npx = np.unique(msk, return_counts=True)
     if not np.allclose(gdf.sort_index()["area"].values, npx[1:], atol=1e-9):
