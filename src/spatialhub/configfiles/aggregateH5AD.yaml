@@ -8,6 +8,11 @@ resources:
 zarr_dir: /path/to/directory/containing/zarr/files
 h5ad_dir: /path/to/directory/for/h5ad/files/to/be/created
 
+# Optional explicit sample selection (to avoid running the workflow on all .zarr stores in the specified zarr_dir)
+# Set to null to discover all .zarr directories.
+sample_ids: null
+
+
 # Which elements from the Zarr stack should be used to derive the counts matrix?
 points_from: main,ctrl # transcripts table - main (e.g. UCC panel and relevant custom probes), control..
 shapes_by: atomx_segments,cellpose_segments # which segmentation mask(s) to use
