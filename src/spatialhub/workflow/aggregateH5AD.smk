@@ -1,5 +1,18 @@
+"""
+Aggregation of Points element into an external AnnData object (cell x gene matrix)
+
+Input:
+    Existing SpatialData Zarr stores.
+
+Output:
+    H5AD files derived from the specified segmentation mask (Shapes element)
+    and for the specified transcripts (Points element)
+"""
+
 import os
 
+
+# ----------------------- Global configuration ----------------------- #
 
 configfile: "aggregateH5AD.yaml"
 
@@ -12,48 +25,93 @@ else:
 RESOURCES = {"threads": 4, "mem_mb": 16000, "time": "04:00:00", "partition": "short"}
 RESOURCES.update(config.get("resources", {}))
 
+ZARR_DIR = Path(config["zarr_dir"])
 
-# Extract relevant configuration and validate it
-SAMPLES = sorted(z.removesuffix(".zarr") for z in os.listdir(config["zarr_dir"]) if z.endswith(".zarr"))
-POINTS = [p.strip() for p in config["points_from"].split(",") if p.strip()]
-SHAPES = [s.strip() for s in config["shapes_by"].split(",") if s.strip()]
 COORDS = config.get("coords", "global")
 AGGREG = config.get("agg_func", "sum")
-CONCAT = config.get("concat", len(POINTS) > 1)
-
-if not SAMPLES or not POINTS or not SHAPES:
-    raise ValueError("Expected at least one sample, Points and Shapes element")
-if len(set(POINTS)) != len(POINTS) or len(set(SHAPES)) != len(SHAPES):
-    raise ValueError("Duplicate Points or Shapes elements specified in configuration")
-if CONCAT and len(POINTS) <= 1:
-    raise ValueError("Cannot run concat: please specify more than one Points element to concatenate")
-
-# Define output H5AD file names for each Points table (trancripts, negative/control...), and for the combined table
-def individual(wc):
-    return os.path.join(config["h5ad_dir"], f"{wc.points}.{wc.shapes}.{COORDS}", f"{wc.cap}.h5ad")
-def combined(wc):
-    return os.path.join(config["h5ad_dir"], f"{'+'.join(POINTS)}.{wc.shapes}.{COORDS}", f"{wc.cap}.h5ad")
 
 
-# Define individual and combined targets
-INDIVIDUAL = expand(
-    os.path.join(config["h5ad_dir"], "{points}.{shapes}." + COORDS, "{cap}.h5ad"),
-    points=POINTS, shapes=SHAPES, cap=SAMPLES,
-)
-COMBINED = expand(
-    os.path.join(config["h5ad_dir"], "+".join(POINTS) + ".{shapes}." + COORDS, "{cap}.h5ad"),
-    shapes=SHAPES, cap=SAMPLES,
-) if CONCAT and len(POINTS) > 1 else []
+# ----------------------- Sample selection ----------------------- #
 
+if config.get("sample_ids") is not None:
+    SAMPLE_IDS = config["sample_ids"]
+    
+    if isinstance(SAMPLE_IDS, str):
+        SAMPLE_IDS = [
+            s.strip()
+            for s in SAMPLE_IDS.split(",")
+            if s.strip()
+        ]
+
+else:
+    SAMPLE_IDS = sorted(
+        p.name.removesuffix(".zarr")
+        for p in ZARR_DIR.glob("*.zarr")
+        if p.is_dir()
+    )
+
+if not SAMPLE_IDS:
+    raise ValueError("No samples found or specified.")
+
+missing_samples = [
+    sample for sample in SAMPLE_IDS
+    if not (ZARR_DIR / f"{sample}.zarr").is_dir()
+]
+
+if missing_samples:
+    raise ValueError(
+        f"Samples not found in {ZARR_DIR}: {', '.join(missing_samples)}"
+    )
+
+if len(SAMPLE_IDS) != len(set(SAMPLE_IDS)):
+    raise ValueError("Duplicate sample IDs detected.")
+
+
+def input_zarr(wildcards):
+    return str(ZARR_DIR / f"{wildcards.sample}.zarr")
+
+
+# ----------------------- Targets ----------------------- #
+
+# Points elements used to generate individual and concatenated H5ADs (if applicable)
+POINTS_LIST = list(map(str.strip, config["points_from"].split(",")))
+POINTS_LABEL = "+".join(POINTS_LIST)
+
+if config["concat"]:
+    FULL_TARGETS = expand(
+        os.path.join(
+            config["h5ad_dir"],
+            f"{POINTS_LABEL}.{{shapes}}.{{agg}}.{{coords}}",
+            "{cap}.h5ad",
+        ),
+        cap=SAMPLE_IDS,
+        shapes=map(str.strip, config["shapes_by"].split(",")),
+        agg=map(str.strip, AGGREG.split(",")),
+        coords=map(str.strip, COORDS.split(",")),
+    )
+else:
+    FULL_TARGETS = expand(
+        os.path.join(
+            config["h5ad_dir"],
+            "{points}.{shapes}.{agg}.{coords}",
+            "{cap}.h5ad",
+        ),
+        cap=SAMPLE_IDS,
+        points=map(str.strip, config["points_from"].split(",")),
+        shapes=map(str.strip, config["shapes_by"].split(",")),
+        agg=map(str.strip, AGGREG.split(",")),
+        coords=map(str.strip, COORDS.split(",")),
+    )
+
+POINTS = "|".join(map(str.strip, config["points_from"].split(",")))
 wildcard_constraints:
     points="|".join(POINTS)
 
 
 rule full:
     input:
-        INDIVIDUAL + COMBINED,
-    resources:
-        **RESOURCES,
+        FULL_TARGETS,
+    localrule: True
     params:
         lock=LOCK,
         h5ad_dir=config["h5ad_dir"],
@@ -65,6 +123,8 @@ rule full:
         echo "=======> All done! <======="
         """
 
+
+# ----------------------- H5AD generation ----------------------- #
 
 rule make_h5ad:
     input:
