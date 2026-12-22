@@ -28,3 +28,6 @@ If an error reports that the port is already in use, stop the process listening 
 ```bash
 lsof -ti:8000 -sTCP:LISTEN | xargs kill -9
 ```
+## Publishing changes
+
+Once the changes are complete, push them to the `docs` branch. A [GitHub Actions workflow](https://github.com/sansomlab/spatialhub/tree/docs/.github/workflows) then rebuilds and deploys the [documentation site](https://sansomlab.github.io/spatialhub) automatically. No further action is required to rebuild the static pages.
